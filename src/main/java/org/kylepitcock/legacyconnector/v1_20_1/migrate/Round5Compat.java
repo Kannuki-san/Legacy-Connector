@@ -126,6 +126,11 @@ public final class Round5Compat {
         return net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getPathTypeFromState(getter, pos);
     }
 
+    /** {@code WalkNodeEvaluator.getBlockPathTypeRaw(getter, pos)}: the raw per-block path type, renamed to {@code getPathTypeFromState} in 1.21.1 with the same body. */
+    public static net.minecraft.world.level.pathfinder.PathType blockPathTypeRaw(net.minecraft.world.level.BlockGetter getter, net.minecraft.core.BlockPos pos) {
+        return net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getPathTypeFromState(getter, pos);
+    }
+
     /** {@code TheEndGatewayBlockEntity.canEntityTeleport(entity)}. */
     public static boolean canGatewayTeleport(net.minecraft.world.entity.Entity entity) {
         return entity.canUsePortal(false);

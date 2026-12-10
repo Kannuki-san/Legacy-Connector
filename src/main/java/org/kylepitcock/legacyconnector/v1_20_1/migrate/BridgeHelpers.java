@@ -186,4 +186,36 @@ public final class BridgeHelpers {
             return net.minecraft.world.level.pathfinder.PathType.OPEN;
         }
     }
+
+    private static java.lang.reflect.Field evaluatorContext;
+
+    /**
+     * {@code NodeEvaluator.level}: the region the evaluator was prepared with. 1.21.1 dropped the field; the
+     * region lives in the pathfinding context {@code prepare} received. When there is no prepared region
+     * (the context holds a plain level, or {@code prepare} never ran), rebuild the region a navigation
+     * prepares around the mob. Null only when the evaluator has no mob either, the state 1.20.1 crashed in.
+     */
+    public static net.minecraft.world.level.PathNavigationRegion evaluatorLevel(net.minecraft.world.level.pathfinder.NodeEvaluator evaluator) {
+        try {
+            if (evaluatorContext == null) {
+                evaluatorContext = net.minecraft.world.level.pathfinder.NodeEvaluator.class.getDeclaredField("currentContext");
+                evaluatorContext.setAccessible(true);
+            }
+            Object context = evaluatorContext.get(evaluator);
+            if (context instanceof net.minecraft.world.level.pathfinder.PathfindingContext pathfinding
+                    && pathfinding.level() instanceof net.minecraft.world.level.PathNavigationRegion region) {
+                return region;
+            }
+            if (evaluatorMob == null) {
+                evaluatorMob = net.minecraft.world.level.pathfinder.NodeEvaluator.class.getDeclaredField("mob");
+                evaluatorMob.setAccessible(true);
+            }
+            net.minecraft.world.entity.Mob mob = (net.minecraft.world.entity.Mob) evaluatorMob.get(evaluator);
+            if (mob == null) return null;
+            net.minecraft.core.BlockPos pos = mob.blockPosition();
+            return new net.minecraft.world.level.PathNavigationRegion(mob.level(), pos.offset(-16, -16, -16), pos.offset(16, 16, 16));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
 }

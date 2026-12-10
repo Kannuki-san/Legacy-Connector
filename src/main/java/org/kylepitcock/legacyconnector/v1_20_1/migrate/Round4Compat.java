@@ -266,6 +266,16 @@ public final class Round4Compat {
         return evaluator.getPathTypeOfMob(new net.minecraft.world.level.pathfinder.PathfindingContext(mob.level(), mob), x, y, z, mob);
     }
 
+    /**
+     * {@code evaluator.getCachedBlockType(mob, x, y, z)}: 1.20.1 memoized the mob-aware path type per
+     * position inside the evaluator; 1.21.1's cache is keyed differently and not reachable with the old
+     * signature, so the answer is computed uncached through the context (same result, no memo).
+     */
+    public static net.minecraft.world.level.pathfinder.PathType cachedBlockPathType(net.minecraft.world.level.pathfinder.WalkNodeEvaluator evaluator,
+                                                                                    net.minecraft.world.entity.Mob mob, int x, int y, int z) {
+        return evaluator.getPathTypeOfMob(new net.minecraft.world.level.pathfinder.PathfindingContext(mob.level(), mob), x, y, z, mob);
+    }
+
     /** {@code state.getBeaconColorMultiplier(level, pos, beaconPos)}: the tint as float RGB, null when the block does not tint the beam. */
     public static float[] beaconColor(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos, BlockPos beacon) {
         Integer rgb = state.getBeaconColorMultiplier(level, pos, beacon);

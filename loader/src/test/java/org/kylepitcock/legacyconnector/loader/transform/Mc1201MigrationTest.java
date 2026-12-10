@@ -401,6 +401,44 @@ class Mc1201MigrationTest implements Opcodes {
     }
 
     @Test
+    void pathfindingReworkMembersAreRedirected() {
+        // a 1.20.1 evaluator subclass (an amphibious ship evaluator): reads the dropped NodeEvaluator.level
+        // field and calls the two WalkNodeEvaluator helpers the 1.21.1 pathfinding rework replaced
+        String region = "net/minecraft/world/level/PathNavigationRegion";
+        String pathType = "net/minecraft/world/level/pathfinder/PathType";
+        ClassNode c = cls("test/ShipEvaluator", "net/minecraft/world/level/pathfinder/AmphibiousNodeEvaluator");
+        MethodNode m = method(c, ACC_PUBLIC, "probe", "(Lnet/minecraft/world/entity/Mob;III)L" + pathType + ";");
+        m.instructions.add(new VarInsnNode(ALOAD, 0));
+        m.instructions.add(new FieldInsnNode(GETFIELD, "test/ShipEvaluator", "level", "L" + region + ";"));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new MethodInsnNode(INVOKESTATIC, "test/ShipEvaluator", "getBlockPathTypeRaw",
+                "(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)L" + pathType + ";", false));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new VarInsnNode(ALOAD, 0));
+        m.instructions.add(new VarInsnNode(ALOAD, 1));
+        m.instructions.add(new VarInsnNode(ILOAD, 2));
+        m.instructions.add(new VarInsnNode(ILOAD, 3));
+        m.instructions.add(new VarInsnNode(ILOAD, 4));
+        m.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, "test/ShipEvaluator", "getCachedBlockType",
+                "(Lnet/minecraft/world/entity/Mob;III)L" + pathType + ";", false));
+        m.instructions.add(new InsnNode(ARETURN));
+        Mc1201Migration.Counts counts = apply(c);
+        assertEquals(1, counts.fields);
+        assertEquals(2, counts.calls);
+        MethodInsnNode level = find(m, MIGRATE + "BridgeHelpers", "evaluatorLevel");
+        assertNotNull(level);
+        assertEquals("(Lnet/minecraft/world/level/pathfinder/NodeEvaluator;)L" + region + ";", level.desc);
+        MethodInsnNode raw = find(m, MIGRATE + "Round5Compat", "blockPathTypeRaw");
+        assertNotNull(raw);
+        assertEquals("(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)L" + pathType + ";", raw.desc);
+        MethodInsnNode cached = find(m, MIGRATE + "Round4Compat", "cachedBlockPathType");
+        assertNotNull(cached);
+        assertEquals("(Lnet/minecraft/world/level/pathfinder/WalkNodeEvaluator;Lnet/minecraft/world/entity/Mob;III)L" + pathType + ";", cached.desc);
+    }
+
+    @Test
     void cauldronMapFieldIsUnwrappedAndRecipeRemainderIsConverted() {
         ClassNode c = cls("test/Mod", "java/lang/Object");
         MethodNode m = method(c, ACC_PUBLIC | ACC_STATIC, "water", "()Ljava/util/Map;");
