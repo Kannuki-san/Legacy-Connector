@@ -95,7 +95,9 @@ public final class CallRewrites1201 {
             "net/neoforged/bus/api/IEventBus.post(Lnet/neoforged/bus/api/Event;)Z",
             new String[] {"post", "(Lnet/neoforged/bus/api/IEventBus;Lnet/neoforged/bus/api/Event;)Z"},
             "net/minecraft/server/level/ServerPlayer.awardRecipesByKey([Lnet/minecraft/resources/ResourceLocation;)V",
-            new String[] {"awardRecipesByKey", "(Lnet/minecraft/server/level/ServerPlayer;[Lnet/minecraft/resources/ResourceLocation;)V"});
+            new String[] {"awardRecipesByKey", "(Lnet/minecraft/server/level/ServerPlayer;[Lnet/minecraft/resources/ResourceLocation;)V"},
+            "net/neoforged/neoforge/event/OnDatapackSyncEvent.getPlayers()Ljava/util/List;",
+            new String[] {"datapackSyncPlayers", "(Lnet/neoforged/neoforge/event/OnDatapackSyncEvent;)Ljava/util/List;"});
 
     private static final String BLOCK = "net/minecraft/world/level/block/Block";
     private static final String STEM_GROWN = "org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyStemGrownBlock";
@@ -415,6 +417,14 @@ public final class CallRewrites1201 {
                                 indy.bsmArgs[i] = new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC, f[0], f[1], f[2], false);
                                 n++;
                             }
+                        } else if (indy.bsmArgs[i] instanceof org.objectweb.asm.Handle h
+                                && h.getTag() == Opcodes.H_INVOKEVIRTUAL
+                                && h.getOwner().equals("net/neoforged/neoforge/event/OnDatapackSyncEvent")
+                                && h.getName().equals("getPlayers") && h.getDesc().equals("()Ljava/util/List;")) {
+                            String[] helper = STATICS.get(h.getOwner() + "." + h.getName() + h.getDesc());
+                            indy.bsmArgs[i] = new org.objectweb.asm.Handle(
+                                    Opcodes.H_INVOKESTATIC, HELPERS, helper[0], helper[1], false);
+                            n++;
                         }
                     }
                 } else if (in instanceof TypeInsnNode t && t.getOpcode() == Opcodes.NEW) {

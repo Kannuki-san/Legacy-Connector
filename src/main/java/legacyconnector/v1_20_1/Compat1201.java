@@ -19,6 +19,16 @@ public final class Compat1201 {
         throw new IllegalArgumentException("No equipment slot for type " + type + " and index " + index);
     }
 
+    /**
+     * Forge exposed the sync recipients as a list. NeoForge exposes a stream instead;
+     * preserve the old list contract (all current players for a reload, just the joining player otherwise).
+     */
+    public static java.util.List<net.minecraft.server.level.ServerPlayer> datapackSyncPlayers(
+            net.neoforged.neoforge.event.OnDatapackSyncEvent event) {
+        var player = event.getPlayer();
+        return player == null ? event.getPlayerList().getPlayers() : java.util.List.of(player);
+    }
+
     /** Forge's {@code IEventBus.post} returned true when a listener cancelled the event; NeoForge's returns the event. */
     private static final java.util.Map<String, String> ENUM_RENAMES = java.util.Map.of(
             "net.minecraft.world.entity.ai.attributes.AttributeModifier$Operation.ADDITION", "ADD_VALUE",

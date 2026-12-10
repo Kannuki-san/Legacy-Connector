@@ -69,6 +69,68 @@ class CallRewrites1201Test {
     }
 
     @Test
+    void datapackSyncRecipientsUseLegacyListHelper() {
+        String event = "net/neoforged/neoforge/event/OnDatapackSyncEvent";
+        String legacy = "()Ljava/util/List;";
+        String helper = "(L" + event + ";)Ljava/util/List;";
+        MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "recipients", helper, null, null);
+        method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        method.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, event, "getPlayers", legacy, false));
+        method.instructions.add(new InsnNode(Opcodes.ARETURN));
+        ClassNode fixture = node("example/DatapackSync", method);
+
+        assertEquals(1, CallRewrites1201.apply(fixture));
+        MethodInsnNode call = (MethodInsnNode) method.instructions.get(1);
+        assertEquals(Opcodes.INVOKESTATIC, call.getOpcode());
+        assertEquals(CallRewrites1201.HELPERS, call.owner);
+        assertEquals("datapackSyncPlayers", call.name);
+        assertEquals(helper, call.desc);
+        assertFalse(call.itf);
+        assertEquals(0, CallRewrites1201.apply(fixture));
+    }
+
+    @Test
+    void datapackSyncRecipientMethodReferenceUsesLegacyListHelper() {
+        String event = "net/neoforged/neoforge/event/OnDatapackSyncEvent";
+        var bootstrap = new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC,
+                "java/lang/invoke/LambdaMetafactory", "metafactory",
+                "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;"
+                        + "Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)"
+                        + "Ljava/lang/invoke/CallSite;", false);
+        var reference = new org.objectweb.asm.tree.InvokeDynamicInsnNode("apply", "()Ljava/util/function/Function;",
+                bootstrap, org.objectweb.asm.Type.getMethodType("(Ljava/lang/Object;)Ljava/lang/Object;"),
+                new org.objectweb.asm.Handle(Opcodes.H_INVOKEVIRTUAL, event, "getPlayers", "()Ljava/util/List;", false),
+                org.objectweb.asm.Type.getMethodType("(L" + event + ";)Ljava/util/List;"));
+        MethodNode method = new MethodNode(Opcodes.ACC_STATIC, "factory", "()Ljava/util/function/Function;", null, null);
+        method.instructions.add(reference);
+        method.instructions.add(new InsnNode(Opcodes.ARETURN));
+        ClassNode fixture = node("example/DatapackSyncReference", method);
+
+        assertEquals(1, CallRewrites1201.apply(fixture));
+        assertEquals(new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC, CallRewrites1201.HELPERS,
+                "datapackSyncPlayers", "(L" + event + ";)Ljava/util/List;", false), reference.bsmArgs[1]);
+        assertEquals(0, CallRewrites1201.apply(fixture));
+    }
+
+    @Test
+    void datapackSyncLeavesOtherOwnersAndModernStreamCallsAlone() {
+        String event = "net/neoforged/neoforge/event/OnDatapackSyncEvent";
+        MethodNode method = new MethodNode(Opcodes.ACC_STATIC, "other", "()V", null, null);
+        var other = new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "example/Other", "getPlayers", "()Ljava/util/List;", false);
+        var modern = new MethodInsnNode(Opcodes.INVOKEVIRTUAL, event, "getRelevantPlayers", "()Ljava/util/stream/Stream;", false);
+        method.instructions.add(new InsnNode(Opcodes.ACONST_NULL));
+        method.instructions.add(other);
+        method.instructions.add(new InsnNode(Opcodes.POP));
+        method.instructions.add(new InsnNode(Opcodes.ACONST_NULL));
+        method.instructions.add(modern);
+        method.instructions.add(new InsnNode(Opcodes.POP));
+        method.instructions.add(new InsnNode(Opcodes.RETURN));
+        assertEquals(0, CallRewrites1201.apply(node("example/OtherApi", method)));
+        assertEquals(Opcodes.INVOKEVIRTUAL, other.getOpcode());
+        assertEquals(Opcodes.INVOKEVIRTUAL, modern.getOpcode());
+    }
+
+    @Test
     void removedEquipmentSlotLookupCallsCompatibilityHelper() {
         String type = "net/minecraft/world/entity/EquipmentSlot$Type";
         String slot = "net/minecraft/world/entity/EquipmentSlot";
