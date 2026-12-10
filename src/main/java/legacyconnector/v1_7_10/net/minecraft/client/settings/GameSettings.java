@@ -31,6 +31,7 @@ public class GameSettings {
     public KeyBinding keyBindInventory = vanilla("key.inventory", m -> m.keyInventory);
     public KeyBinding keyBindDrop = vanilla("key.drop", m -> m.keyDrop);
     public KeyBinding keyBindChat = vanilla("key.chat", m -> m.keyChat);
+    public KeyBinding keyBindCommand = vanilla("key.command", m -> m.keyCommand);
     public KeyBinding keyBindAttack = vanilla("key.attack", m -> m.keyAttack);
     public KeyBinding keyBindUseItem = vanilla("key.use", m -> m.keyUse);
     public KeyBinding keyBindPickBlock = vanilla("key.pickItem", m -> m.keyPickItem);
