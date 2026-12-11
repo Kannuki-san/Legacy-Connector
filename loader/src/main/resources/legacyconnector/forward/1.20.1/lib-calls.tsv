@@ -546,3 +546,6 @@ net/createmod/catnip/placement/PlacementOffset	placeInWorld	(Lnet/minecraft/worl
 com/simibubi/create/content/kinetics/BlockStressDefaults	setNoImpact	()Lcom/tterrag/registrate/util/nullness/NonNullUnaryOperator;	StressCompat	setNoImpact	()Ljava/lang/Object;
 com/simibubi/create/content/kinetics/BlockStressDefaults	setImpact	(D)Lcom/tterrag/registrate/util/nullness/NonNullUnaryOperator;	StressCompat	setImpact	(D)Ljava/lang/Object;
 com/simibubi/create/content/kinetics/BlockStressDefaults	setCapacity	(D)Lcom/tterrag/registrate/util/nullness/NonNullUnaryOperator;	StressCompat	setCapacity	(D)Ljava/lang/Object;
+# Mekanism 10.4 to 10.7: SlurryBuilder.dirty()/clean() are ChemicalBuilder.dirtySlurry()/cleanSlurry() (the owner is already renamed by lib-classes.tsv)
+mekanism/api/chemical/ChemicalBuilder	dirty	()Lmekanism/api/chemical/ChemicalBuilder;	=	dirtySlurry
+mekanism/api/chemical/ChemicalBuilder	clean	()Lmekanism/api/chemical/ChemicalBuilder;	=	cleanSlurry

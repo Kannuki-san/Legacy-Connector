@@ -310,3 +310,14 @@ com/simibubi/create/content/processing/recipe/ProcessingRecipeBuilder$Processing
 com/simibubi/create/content/processing/recipe/ProcessingRecipeBuilder$ProcessingRecipeFactory	com/simibubi/create/content/processing/recipe/StandardProcessingRecipe$Factory
 com/simibubi/create/content/processing/recipe/ProcessingRecipeSerializer	com/simibubi/create/content/processing/recipe/StandardProcessingRecipe$Serializer
 com/simibubi/create/foundation/fluid/FluidIngredient	net/neoforged/neoforge/fluids/crafting/SizedFluidIngredient
+# Mekanism 10.4 (1.20.1) to 10.7 (1.21.1): the four chemical types (gas, infusion, pigment, slurry) merged into one Chemical registry and
+# type, so the old type and builder classes are the merged ones (hand written). Builder factories that only set a texture (infuseType,
+# pigment) read as builder(); attribute builder methods that became data maps are not bridged.
+mekanism/api/chemical/gas/Gas	mekanism/api/chemical/Chemical
+mekanism/api/chemical/gas/GasBuilder	mekanism/api/chemical/ChemicalBuilder
+mekanism/api/chemical/infuse/InfuseType	mekanism/api/chemical/Chemical
+mekanism/api/chemical/infuse/InfuseTypeBuilder	mekanism/api/chemical/ChemicalBuilder
+mekanism/api/chemical/pigment/Pigment	mekanism/api/chemical/Chemical
+mekanism/api/chemical/pigment/PigmentBuilder	mekanism/api/chemical/ChemicalBuilder
+mekanism/api/chemical/slurry/Slurry	mekanism/api/chemical/Chemical
+mekanism/api/chemical/slurry/SlurryBuilder	mekanism/api/chemical/ChemicalBuilder
