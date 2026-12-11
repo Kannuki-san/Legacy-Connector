@@ -52,6 +52,22 @@ public final class NetworkBridge {
         context.enqueueWork(() -> channel.handle(payload, context));
     }
 
+    /**
+     * A client-side message that arrived inside a block entity update tag instead of over the connection: a tile
+     * entity whose {@code getDescriptionPacket} returns {@code SimpleNetworkWrapper.getPacketFrom(message)}
+     * (AccessChest+'s colour/grade sync). Runs the channel's client handler as a received payload would; a reply
+     * goes to the server.
+     */
+    public static void deliverClientMessage(String channelName, int discriminator, byte[] data) {
+        Channel channel = CHANNELS.get(channelName);
+        if (channel == null) {
+            LOG.debug("Message on unknown legacy channel {}", channelName);
+            return;
+        }
+        channel.handle(new LegacyPayload(VERSION, channelName, discriminator, data), false, null,
+                reply -> PacketDistributor.sendToServer(channel.encode(reply)));
+    }
+
     public static final class Channel {
         private final String name;
         private final Map<Integer, Class<? extends IMessage>> types = new ConcurrentHashMap<>();
@@ -98,6 +114,11 @@ public final class NetworkBridge {
 
         void handle(LegacyPayload payload, IPayloadContext context) {
             boolean toServer = context.player() instanceof ServerPlayer;
+            handle(payload, toServer, context.player(), reply -> context.reply(encode(reply)));
+        }
+
+        void handle(LegacyPayload payload, boolean toServer, net.minecraft.world.entity.player.Player player,
+                java.util.function.Consumer<IMessage> replySink) {
             var handler = (toServer ? serverHandlers : clientHandlers).get(payload.discriminator());
             Class<? extends IMessage> type = types.get(payload.discriminator());
             if (handler == null && type != null) handler = (toServer ? serverByType : clientByType).get(type);
@@ -114,11 +135,11 @@ public final class NetworkBridge {
                 IMessage message = ctor.newInstance();
                 message.fromBytes(org.kylepitcock.legacyconnector.core.network.LegacyBuffers.message(payload.discriminator(), payload.data()));
                 MessageContext ctx = toServer
-                        ? new MessageContext(Side.SERVER, new NetHandlerPlayServer((EntityPlayerMP) EntityBridge.wrap(context.player())))
+                        ? new MessageContext(Side.SERVER, new NetHandlerPlayServer((EntityPlayerMP) EntityBridge.wrap(player)))
                         : new MessageContext(Side.CLIENT, null);
-                if (TRACE && traced++ < 400) LOG.info("Legacy message {} on channel {} arrived {} (player {})", type.getName(), name, toServer ? "at the server" : "at the client", context.player().getName().getString());
+                if (TRACE && traced++ < 400) LOG.info("Legacy message {} on channel {} arrived {} (player {})", type.getName(), name, toServer ? "at the server" : "at the client", player == null ? "-" : player.getName().getString());
                 IMessage reply = handler.onMessage(message, ctx);
-                if (reply != null) context.reply(encode(reply));
+                if (reply != null) replySink.accept(reply);
             } catch (Exception e) {
                 LOG.error("Legacy message {} on channel {} failed", type.getName(), name, e);
             }

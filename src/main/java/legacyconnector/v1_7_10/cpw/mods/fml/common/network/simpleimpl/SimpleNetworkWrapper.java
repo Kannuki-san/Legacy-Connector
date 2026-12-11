@@ -57,6 +57,19 @@ public class SimpleNetworkWrapper {
         return new MessagePacket(channel.payload(message));
     }
 
+    /**
+     * The payload of a packet {@link #getPacketFrom} made, else null. A tile entity returning one from
+     * {@code getDescriptionPacket} (AccessChest+ sends its colour/grade this way) is carried inside the block
+     * entity update tag, which needs the channel, discriminator and bytes: the packet itself only knows how to
+     * send through a connection, and serializing it as a legacy wire packet wrote an id byte and no data, so the
+     * client never received the message (the chest rendered with the default colour 0, near-black, after every
+     * relog or dimension change).
+     */
+    public static org.kylepitcock.legacyconnector.core.network.LegacyPayload payloadOf(
+            legacyconnector.v1_7_10.net.minecraft.network.Packet packet) {
+        return packet instanceof MessagePacket message ? message.payload : null;
+    }
+
     /** A channel message wrapped as a packet: delivered to a player or the server as the channel's payload. */
     private static final class MessagePacket extends legacyconnector.v1_7_10.net.minecraft.network.Packet {
         private final org.kylepitcock.legacyconnector.core.network.LegacyPayload payload;

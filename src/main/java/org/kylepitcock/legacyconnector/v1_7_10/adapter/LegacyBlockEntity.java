@@ -482,6 +482,17 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
             tag.putByteArray("mcc$fml", fml.mcc$bytes());
             return tag;
         }
+        var message = legacyconnector.v1_7_10.cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper.payloadOf(p);
+        if (message != null) {
+            // A SimpleNetworkWrapper message (AccessChest+ sends its colour/grade this way): carry channel,
+            // discriminator and bytes; the packet itself only knows how to send through a connection, and the
+            // legacy wire serialization below would write an id byte and no data.
+            CompoundTag tag = new CompoundTag();
+            tag.putString("mcc$channel", message.channel());
+            tag.putInt("mcc$discriminator", message.discriminator());
+            tag.putByteArray("mcc$message", message.data());
+            return tag;
+        }
         if (p != null) {
             // A mod's own Packet subclass (1.4.7 RedPower's Packet211TileDesc, registered with Packet.addIdClassMapping): its legacy wire format
             // (id byte, data) goes along and the client rebuilds it and runs its processPacket, which finds this tile by coordinates.
@@ -560,7 +571,7 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
     }
 
     private void deliver(CompoundTag tag) {
-        if ((tag.contains("mcc$fml") || tag.contains("mcc$wire")) && level != null && level.isClientSide && level.getBlockEntity(worldPosition) != this) {
+        if ((tag.contains("mcc$fml") || tag.contains("mcc$wire") || tag.contains("mcc$message")) && level != null && level.isClientSide && level.getBlockEntity(worldPosition) != this) {
             // An executor task can run after newer custom-channel updates and overwrite them with this older chunk snapshot.
             pendingDescription = tag.copy();
             listenForDescriptions();
@@ -570,7 +581,7 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
         // packet says (Railcraft's tracks: a stand-in made with the default constructor has no track and the handler fails on it), so the packet goes
         // to the handler first; only when that left the block without a tile entity is one made and the packet delivered again.
         if (tag.contains("mcc$tileId") && legacy() == null) {
-            boolean ownHandler = tag.contains("mcc$fml") || tag.contains("mcc$wire");
+            boolean ownHandler = tag.contains("mcc$fml") || tag.contains("mcc$wire") || tag.contains("mcc$message");
             if (ownHandler) {
                 deliverPayload(tag);
                 if (isRemoved() || legacy() != null) return;
@@ -583,6 +594,15 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
     }
 
     private void deliverPayload(CompoundTag tag) {
+        if (tag.contains("mcc$message")) {
+            // a SimpleNetworkWrapper description message: the mod's client handler finds its tile by coordinates
+            if (org.kylepitcock.legacyconnector.core.VirtualLevels.isVirtual(level)) return;
+            legacy();
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.NetworkBridge.deliverClientMessage(
+                    tag.getString("mcc$channel"), tag.getInt("mcc$discriminator"), tag.getByteArray("mcc$message"));
+            remeshAfterDescription();
+            return;
+        }
         if (tag.contains("mcc$fml")) {
             // The mod's handler finds its tile entity in the client's world by coordinates: for a copy of this block in a moving
             // contraption's render world they are contraption-local and would hit an unrelated block of the real world.
