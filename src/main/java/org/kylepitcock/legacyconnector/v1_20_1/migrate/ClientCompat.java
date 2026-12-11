@@ -168,9 +168,18 @@ public final class ClientCompat {
                 net.minecraft.client.gui.screens.Screen.MENU_BACKGROUND, 0, 0, 0, 0, screen.width, screen.height);
     }
 
-    /** {@code Screen.renderBackground(GuiGraphics)}: 1.21.1's screens draw their background themselves before {@code render}. */
+    /**
+     * {@code Screen.renderBackground(GuiGraphics)}: draw the background now, where the mod asked for it. Recording the request for the
+     * gate in {@code Mc1201Migration.addScreenBackgroundGate} to honour at {@code super.render} time blurred the mod's own panel and
+     * text: the common 1.20.1 pattern is {@code renderBackground(graphics)} first, the screen's content next, {@code super.render}
+     * (which draws the background in 1.21.1) last for the widgets, so the blur landed on everything but the widgets. Drawing here
+     * keeps the blur under the content, and the gate then finds no request left at {@code super.render} time and skips its own.
+     */
     public static void renderBackground(net.minecraft.client.gui.screens.Screen screen, net.minecraft.client.gui.GuiGraphics graphics) {
         BACKGROUND_REQUESTED.put(screen, Boolean.TRUE);
+        screen.renderBackground(graphics, 0, 0, 0.0F);
+        // a screen without the gate (a container screen) drew its background directly above; do not leave the request behind
+        BACKGROUND_REQUESTED.remove(screen);
     }
 
     private static final java.util.Map<net.minecraft.client.gui.screens.Screen, Boolean> BACKGROUND_REQUESTED =

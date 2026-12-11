@@ -332,6 +332,20 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
         return super.keyPressed(key, scanCode, modifiers);
     }
 
+    /**
+     * 1.7.10's {@code handleKeyboardInput} ran for releases too, and a GUI polling {@code isShiftKeyDown} there (AccessChest+ swaps its
+     * sort/eject buttons for store buttons while Shift is held) only ever saw the press: the buttons stayed in their Shift form until the
+     * GUI was reopened. The 1.12.2 container screen and the non-container hosted screens already forward releases; this one did not.
+     */
+    @Override
+    public boolean keyReleased(int key, int scanCode, int modifiers) {
+        if (customKeys && !failed) {
+            int legacyKey = LegacyKeys.toLegacy(key);
+            if (legacyKey != 0) failed = !ScreenGuard.run(this, () -> legacy.mcc$keyReleased(legacyKey));
+        }
+        return super.keyReleased(key, scanCode, modifiers);
+    }
+
     @Override
     public boolean charTyped(char c, int modifiers) {
         if (customKeys && !failed) {

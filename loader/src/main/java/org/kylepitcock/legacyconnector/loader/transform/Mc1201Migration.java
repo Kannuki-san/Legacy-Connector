@@ -160,8 +160,9 @@ public final class Mc1201Migration {
      * 1.20.1's {@code Screen.render} drew no background: a screen asked for one by calling {@code renderBackground(GuiGraphics)} itself, and a screen that
      * did not (a custom main menu painting its own image first) got none. 1.21.1's {@code Screen.render} starts with {@code renderBackground}, which blurs
      * everything drawn so far and dims the world, so the mod's own picture, logo and splash text came out blurred or gone. A direct subclass of
-     * {@code Screen} gets an override that only draws the background once the screen has asked for it (the explicit call, rewritten to
-     * {@code ClientCompat.renderBackground}, records the request).
+     * {@code Screen} gets an override that only draws the background once the screen has asked for it: the explicit call, rewritten to
+     * {@code ClientCompat.renderBackground}, records the request and immediately calls this override, so the blur lands under the
+     * content the mod draws next instead of on it when {@code super.render} runs last for the widgets.
      */
     private static void addScreenBackgroundGate(ClassNode node, Counts c) {
         if (!"net/minecraft/client/gui/screens/Screen".equals(node.superName)) return;
