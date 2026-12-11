@@ -21,6 +21,8 @@ import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.kylepitcock.legacyconnector.loader.resource.compat.LibraryRecipes1201;
+
 /**
  * The data and resource side of Forge 1.20.1 to NeoForge 1.21.1: the pack formats changed between the two (1.20.2 to 1.21 renamed the data
  * folders to singular, recipe results and item predicates became item stacks and data components, Forge's {@code forge:} ids are
@@ -597,12 +599,12 @@ public final class DataConverter1201 {
 
     // ---- the file-level state ---------------------------------------------------------------------------------------------------
 
-    static final class Ctx {
+    public static final class Ctx {
         final Set<String> categories = new LinkedHashSet<>();
         /** The item of the loot entry being walked (its functions say whose NBT they set), or null when it is not one item. */
         String entryItem;
 
-        void hit(String category) {
+        public void hit(String category) {
             categories.add(category);
         }
 
@@ -930,6 +932,10 @@ public final class DataConverter1201 {
             CreateRecipes1201.convert(o, type, c);
             return;
         }
+        if (LibraryRecipes1201.handles(type)) {
+            LibraryRecipes1201.convert(o, type, c);
+            return;
+        }
         // a mod's wrapper of the shaped recipe (Mekanism's mek_data, Mystical Agriculture's own types) reads the vanilla shape: same conversion as vanilla's
         // (the same for a mod's wrapper of the shapeless recipe: ingredients and a result, which 1.21.1's inherited codec reads as {id,count,components})
         if (!vanilla && !(o.has("pattern") && o.has("key") && o.has("result")) && !(o.get("ingredients") instanceof JsonArray && o.get("result") instanceof JsonObject)) {
@@ -984,7 +990,7 @@ public final class DataConverter1201 {
     }
 
     /** {@code "minecraft:stone"} or {@code {item, count, nbt}} to {@code {id, count, components}}. */
-    static JsonObject stack(JsonElement e, Ctx c, String category) {
+    public static JsonObject stack(JsonElement e, Ctx c, String category) {
         JsonObject out = new JsonObject();
         if (e.isJsonPrimitive()) {
             out.addProperty("id", e.getAsString());
@@ -1077,7 +1083,7 @@ public final class DataConverter1201 {
         return value;
     }
 
-    static JsonElement ingredient(JsonElement e, Ctx c) {
+    public static JsonElement ingredient(JsonElement e, Ctx c) {
         if (e.isJsonArray()) {
             JsonArray a = new JsonArray();
             for (JsonElement x : e.getAsJsonArray()) a.add(ingredient(x, c));

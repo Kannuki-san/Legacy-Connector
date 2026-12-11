@@ -39,12 +39,24 @@ Soft-link deliberately never touches third-party APIs, so nothing stood in.
   `new Chemical(ChemicalBuilder.dirtySlurry().ore(...).tint(...))`.
 - Gate equivalent (`compileJava --rerun`, `generateShimIndex`, `check`): see commit message.
 
+## Recipe JSON (added after the client retest)
+
+Real client retest passed 2026-12-11 (after removing an unrelated AIOT Botania / Botania Revived clash):
+the game loads with the Mekanism suite, ship models are visible, and a GeckoLib-path ship works. That left the
+recipe data: 10.7 also unified the recipe JSON, so a legacy mod's `mekanism:*` recipes were skipped with parse
+errors. `loader/resource/compat/MekanismRecipes1201` (dispatched by `LibraryRecipes1201`, the data-side
+counterpart of the library class bridges) now converts them, with shapes taken from the real 10.4.16 and
+10.7.19 jars' recipe data: snake-case fields, `gasInput`/`slurryInput` folded to `chemical_input`,
+`{amount, gas|slurry|pigment|infuse_type}` to `{amount, chemical}`, the sized item-ingredient wrapper flattened
+to the ingredient with a `count` (arrays become `neoforge:compound`), outputs as `{id, count|amount}`,
+`gas_conversion`/`infusion_conversion` merged into `chemical_conversion`, and `per_tick_usage` set from the
+10.4 semantics (true: compressing/dissolution/injecting/purifying; false: metallurgic infusing/
+nucleosynthesizing/painting). `mekanism:mek_data` stays on the generic shaped path. Verified by three
+`DataConverter1201Test` cases and `checkLegacyMod` on the real ShinColle Kai jar (`mekanism_recipe=10`, the
+polymetal chain converted to the same shapes as 10.7's own iron processing). Not yet run in a real client:
+whether the polymetal chain actually processes in game is the retest.
+
 ## Not verified / not bridged
 
-- **No real client run yet**: Mekanism coexistence, chemical registration in game, and the ship-model fix from
-  `unfinished-2026-12-11-vertex-bridge.md` all await the same retest.
-- Recipe JSON in the old chemical format (`gasInput`, `slurryInput`, `chemicalType: "slurry"`, ...) is not converted;
-  Mekanism 10.7 will skip those recipes with parse errors. The polymetal processing chain therefore does not work yet
-  even though the chemicals register.
 - `EMPTY_GAS`/`EMPTY_SLURRY`/etc., chemical stacks (`GasStack`...), handlers, and builder attribute methods that became
   data maps (fuel, coolant, radioactivity) are not bridged; a mod using them still fails at that reference.

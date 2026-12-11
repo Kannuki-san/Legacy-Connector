@@ -465,6 +465,85 @@ class DataConverter1201Test {
         same("{\"id\":\"m:match\",\"count\":4}", o.get("result"));
     }
 
+    // ---- Mekanism 10.4 recipe JSON to Mekanism 10.7 (compat/MekanismRecipes1201) ------------------------------------------
+
+    @Test
+    void mekanismOreProcessingChainUsesUnifiedChemicalKeys() {
+        // the dissolution -> washing -> crystallizing chain, shaped like ShinColle Kai's polymetal data
+        JsonObject dissolution = one("data/m/recipes/dissolution.json", """
+                {"conditions":[{"type":"forge:mod_loaded","modid":"mekanism"}],"type":"mekanism:dissolution",
+                 "gasInput":{"amount":1,"gas":"mekanism:sulfuric_acid"},
+                 "itemInput":{"ingredient":{"tag":"forge:ores/polymetal"}},
+                 "output":{"amount":1000,"chemicalType":"slurry","slurry":"m:dirty_polymetal"}}""",
+                "data/m/recipe/dissolution.json").getAsJsonObject();
+        same("{\"type\":\"neoforge:mod_loaded\",\"modid\":\"mekanism\"}",
+                dissolution.getAsJsonArray("neoforge:conditions").get(0));
+        same("{\"amount\":1,\"chemical\":\"mekanism:sulfuric_acid\"}", dissolution.get("chemical_input"));
+        same("{\"tag\":\"c:ores/polymetal\",\"count\":1}", dissolution.get("item_input"));
+        same("{\"amount\":1000,\"id\":\"m:dirty_polymetal\"}", dissolution.get("output"));
+        assertTrue(dissolution.get("per_tick_usage").getAsBoolean());
+
+        JsonObject washing = one("data/m/recipes/washing.json", """
+                {"type":"mekanism:washing","fluidInput":{"amount":5,"tag":"minecraft:water"},
+                 "slurryInput":{"amount":1,"slurry":"m:dirty_polymetal"},
+                 "output":{"amount":1,"slurry":"m:clean_polymetal"}}""",
+                "data/m/recipe/washing.json").getAsJsonObject();
+        same("{\"amount\":5,\"tag\":\"minecraft:water\"}", washing.get("fluid_input"));
+        same("{\"amount\":1,\"chemical\":\"m:dirty_polymetal\"}", washing.get("chemical_input"));
+        same("{\"amount\":1,\"id\":\"m:clean_polymetal\"}", washing.get("output"));
+
+        JsonObject crystallizing = one("data/m/recipes/crystallizing.json", """
+                {"type":"mekanism:crystallizing","chemicalType":"slurry",
+                 "input":{"amount":200,"slurry":"m:clean_polymetal"},"output":{"item":"m:polymetal_crystal"}}""",
+                "data/m/recipe/crystallizing.json").getAsJsonObject();
+        assertTrue(!crystallizing.has("chemicalType"));
+        same("{\"amount\":200,\"chemical\":\"m:clean_polymetal\"}", crystallizing.get("input"));
+        same("{\"id\":\"m:polymetal_crystal\"}", crystallizing.get("output"));
+    }
+
+    @Test
+    void mekanismItemAndChemicalRecipesFlattenAndSayPerTickUsage() {
+        JsonObject purifying = one("data/m/recipes/purifying.json", """
+                {"type":"mekanism:purifying","chemicalInput":{"amount":1,"gas":"mekanism:oxygen"},
+                 "itemInput":{"ingredient":{"tag":"forge:ores/polymetal"}},
+                 "output":{"count":3,"item":"m:polymetal_clump"}}""",
+                "data/m/recipe/purifying.json").getAsJsonObject();
+        same("{\"tag\":\"c:ores/polymetal\",\"count\":1}", purifying.get("item_input"));
+        same("{\"id\":\"m:polymetal_clump\",\"count\":3}", purifying.get("output"));
+        assertTrue(purifying.get("per_tick_usage").getAsBoolean());
+
+        // metallurgic infusing took its chemical up front, and an ingredient array is a compound ingredient
+        JsonObject infusing = one("data/m/recipes/infusing.json", """
+                {"type":"mekanism:metallurgic_infusing","chemicalInput":{"amount":10,"tag":"mekanism:bio"},
+                 "itemInput":{"amount":2,"ingredient":[{"item":"m:a"},{"item":"m:b"}]},
+                 "output":{"item":"m:c"}}""",
+                "data/m/recipe/infusing.json").getAsJsonObject();
+        same("{\"amount\":10,\"tag\":\"mekanism:bio\"}", infusing.get("chemical_input"));
+        same("{\"type\":\"neoforge:compound\",\"children\":[{\"item\":\"m:a\"},{\"item\":\"m:b\"}],\"count\":2}",
+                infusing.get("item_input"));
+        assertTrue(!infusing.get("per_tick_usage").getAsBoolean());
+    }
+
+    @Test
+    void mekanismConversionTypesMergeAndSawingOutputsRename() {
+        JsonObject conversion = one("data/m/recipes/conversion.json", """
+                {"type":"mekanism:infusion_conversion","input":{"ingredient":{"tag":"forge:fuels/bio"}},
+                 "output":{"amount":5,"infuse_type":"mekanism:bio"}}""",
+                "data/m/recipe/conversion.json").getAsJsonObject();
+        assertEquals("mekanism:chemical_conversion", conversion.get("type").getAsString());
+        same("{\"tag\":\"c:fuels/bio\",\"count\":1}", conversion.get("input"));
+        same("{\"amount\":5,\"id\":\"mekanism:bio\"}", conversion.get("output"));
+
+        JsonObject sawing = one("data/m/recipes/sawing.json", """
+                {"type":"mekanism:sawing","input":{"ingredient":{"item":"m:log"}},
+                 "mainOutput":{"count":6,"item":"m:planks"},"secondaryOutput":{"item":"m:sawdust"},"secondaryChance":0.25}""",
+                "data/m/recipe/sawing.json").getAsJsonObject();
+        same("{\"item\":\"m:log\",\"count\":1}", sawing.get("input"));
+        same("{\"id\":\"m:planks\",\"count\":6}", sawing.get("main_output"));
+        same("{\"id\":\"m:sawdust\"}", sawing.get("secondary_output"));
+        assertEquals(0.25, sawing.get("secondary_chance").getAsDouble());
+    }
+
     // ---- structured item NBT to data components (ItemComponents1201), entity targets, convention tags --------------------------------
 
     @Test
