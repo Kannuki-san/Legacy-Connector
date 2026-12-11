@@ -13,7 +13,89 @@ public class GameSettings {
     public int renderDistanceChunks = 8;
     public int particleSetting = 0;
     public float gammaSetting = 0.0F;
-    public int thirdPersonView = 0;
+    /** Phantom: 1.7.10 third-person camera mode (0 first-person, 1 third-person back, 2 third-person front). */
+    @Deprecated
+    public int thirdPersonView;
+
+    public static int mcc$get$thirdPersonView(GameSettings s) {
+        if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return 0;
+        try {
+            return Client.thirdPersonView();
+        } catch (RuntimeException | LinkageError e) {
+            return 0;
+        }
+    }
+
+    public static void mcc$set$thirdPersonView(GameSettings s, int v) {
+        if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return;
+        try {
+            Client.setThirdPersonView(v);
+        } catch (RuntimeException | LinkageError ignored) {
+        }
+    }
+
+    /** Client-only camera access in its own class so a dedicated server never loads {@code CameraType} while verifying {@link GameSettings}. */
+    @net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
+    private static final class Client {
+        static int thirdPersonView() {
+            return switch (modern().getCameraType()) {
+                case FIRST_PERSON -> 0;
+                case THIRD_PERSON_BACK -> 1;
+                case THIRD_PERSON_FRONT -> 2;
+            };
+        }
+
+        static void setThirdPersonView(int v) {
+            var type = switch (Math.floorMod(v, 3)) {
+                case 1 -> net.minecraft.client.CameraType.THIRD_PERSON_BACK;
+                case 2 -> net.minecraft.client.CameraType.THIRD_PERSON_FRONT;
+                default -> net.minecraft.client.CameraType.FIRST_PERSON;
+            };
+            modern().setCameraType(type);
+        }
+    }
+
+    /** Phantom: mouse sensitivity (0.0-1.0, default 0.5). */
+    @Deprecated
+    public float mouseSensitivity;
+
+    public static float mcc$get$mouseSensitivity(GameSettings s) {
+        if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return 0.5F;
+        try {
+            return modern().sensitivity().get().floatValue();
+        } catch (RuntimeException | LinkageError e) {
+            return 0.5F;
+        }
+    }
+
+    public static void mcc$set$mouseSensitivity(GameSettings s, float v) {
+        if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return;
+        try {
+            modern().sensitivity().set((double) v);
+        } catch (RuntimeException | LinkageError ignored) {
+        }
+    }
+
+    /** Phantom: whether Y-axis mouse look is inverted. */
+    @Deprecated
+    public boolean invertMouse;
+
+    public static boolean mcc$get$invertMouse(GameSettings s) {
+        if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return false;
+        try {
+            return modern().invertYMouse().get();
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
+    public static void mcc$set$invertMouse(GameSettings s, boolean v) {
+        if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return;
+        try {
+            modern().invertYMouse().set(v);
+        } catch (RuntimeException | LinkageError ignored) {
+        }
+    }
     public boolean hideGUI = false;
     public boolean showDebugInfo = false;
     public String language = "en_US";
