@@ -85,13 +85,22 @@ public final class Dimensions1122 {
 
     /** The dimension type of a mod dimension: 1.12's 0-255 world with the provider's sky; its effects are the 1.12.2 ones (the provider's sky, fog and clouds). */
     static JsonObject dimensionType(boolean sky) {
+        return dimensionType(sky, sky ? 0.0F : 0.1F);
+    }
+
+    /**
+     * @param ambient the provider's lightBrightnessTable floor (its brightness at light 0); a skylight-less
+     *                dimension whose provider leaves the floor at 0 still gets the nether's 0.1, since the modern
+     *                lightmap at block light 0 is near black where 1.12.2's table-driven rendering was not
+     */
+    static JsonObject dimensionType(boolean sky, float ambient) {
         JsonObject type = new JsonObject();
         type.addProperty("ultrawarm", false);
         type.addProperty("natural", true);
         type.addProperty("coordinate_scale", 1.0);
         type.addProperty("has_skylight", sky);
         type.addProperty("has_ceiling", false);
-        type.addProperty("ambient_light", 0.0F);
+        type.addProperty("ambient_light", Math.max(0.0F, Math.min(1.0F, ambient)));
         type.addProperty("monster_spawn_light_level", 7);
         type.addProperty("monster_spawn_block_light_limit", 0);
         type.addProperty("piglin_safe", false);
@@ -116,14 +125,23 @@ public final class Dimensions1122 {
         for (var e : modDimensions().entrySet()) {
             int id = e.getKey();
             boolean sky = true;
+            float ambient = 0.0F;
             try {
                 var ctor = e.getValue().mcc$providerClass().getDeclaredConstructor();
                 ctor.setAccessible(true);
-                sky = ((WorldProvider) ctor.newInstance()).hasSkyLight();
+                WorldProvider provider = (WorldProvider) ctor.newInstance();
+                try {
+                    provider.mcc$probeInit();
+                } catch (RuntimeException | LinkageError ex) {
+                    // init() touched the (absent) world; what it set before failing still counts
+                }
+                sky = provider.hasSkyLight();
+                ambient = provider.getLightBrightnessTable()[0];
             } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
                 // keep the overworld-like default
             }
-            JsonObject type = dimensionType(sky);
+            if (!sky && ambient <= 0.0F) ambient = 0.1F;
+            JsonObject type = dimensionType(sky, ambient);
             byte[] typeBytes = type.toString().getBytes(StandardCharsets.UTF_8);
             String name = PREFIX + id;
             out.put("data/" + NAMESPACE + "/dimension_type/" + name + ".json", () -> typeBytes);

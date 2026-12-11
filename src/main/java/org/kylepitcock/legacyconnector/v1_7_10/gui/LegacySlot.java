@@ -6,21 +6,36 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge;
 
-/** Modern slot delegating every decision to a legacy slot (custom validation, stack limits, pickup hooks). */
+/**
+ * Modern slot delegating every decision to a legacy slot (custom validation, stack limits, pickup hooks).
+ *
+ * <p>The legacy slot is resolved through the container on every access, not captured at menu creation: containers
+ * that rebuild their slot list at run time (AccessChest+ refreshes its slots on scroll/filter, replacing every
+ * Slot object with one pointing at a different repository index) otherwise leave the menu displaying and clicking
+ * the stale slots, so scrolling never changed the contents shown.
+ */
 public final class LegacySlot extends Slot {
-    private final legacyconnector.v1_7_10.net.minecraft.inventory.Slot legacy;
+    private final legacyconnector.v1_7_10.net.minecraft.inventory.Container container;
+    private final int index;
+    private final legacyconnector.v1_7_10.net.minecraft.inventory.Slot captured;
 
-    public LegacySlot(legacyconnector.v1_7_10.net.minecraft.inventory.Slot legacy) {
+    public LegacySlot(legacyconnector.v1_7_10.net.minecraft.inventory.Container container, int index,
+            legacyconnector.v1_7_10.net.minecraft.inventory.Slot legacy) {
         super(LegacyInventoryContainer.of(legacy.inventory), legacy.getSlotIndex(), legacy.xDisplayPosition, legacy.yDisplayPosition);
-        this.legacy = legacy;
+        this.container = container;
+        this.index = index;
+        this.captured = legacy;
     }
 
     public legacyconnector.v1_7_10.net.minecraft.inventory.Slot legacy() {
-        return legacy;
+        if (container != null && index >= 0 && index < container.inventorySlots.size()) {
+            return (legacyconnector.v1_7_10.net.minecraft.inventory.Slot) container.inventorySlots.get(index);
+        }
+        return captured;
     }
 
     boolean isAm2SpellBook() {
-        return legacy.getClass().getName().equals("am2.containers.slots.SlotInscriptionTable")
+        return legacy().getClass().getName().equals("am2.containers.slots.SlotInscriptionTable")
                 && getItem().is(net.minecraft.world.item.Items.WRITTEN_BOOK);
     }
 
@@ -47,7 +62,7 @@ public final class LegacySlot extends Slot {
     @Override
     public net.minecraft.world.item.ItemStack getItem() {
         try {
-            ItemStack stack = legacy.getStack();
+            ItemStack stack = legacy().getStack();
             net.minecraft.world.item.ItemStack modern = ItemStack.mcc$toModern(stack);
             if (modern.isEmpty() && stack != null && SYNCING.get() != null) return sizeZeroForSync(stack, modern);
             return modern;
@@ -63,7 +78,7 @@ public final class LegacySlot extends Slot {
     private void logOnce(Throwable e) {
         if (!logged) {
             logged = true;
-            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Gui").warn("Legacy slot {} of {} cannot be read: {}", legacy.slotNumber, legacy.getClass().getName(), e.toString());
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Gui").warn("Legacy slot {} of {} cannot be read: {}", legacy().slotNumber, legacy().getClass().getName(), e.toString());
         }
     }
 
@@ -98,7 +113,7 @@ public final class LegacySlot extends Slot {
     @Override
     public void set(net.minecraft.world.item.ItemStack stack) {
         ItemStack sizeZero = sizeZeroFromSync(stack);
-        legacy.putStack(sizeZero != null ? sizeZero : ItemStack.mcc$wrap(stack));
+        legacy().putStack(sizeZero != null ? sizeZero : ItemStack.mcc$wrap(stack));
     }
 
     @Override
@@ -108,36 +123,36 @@ public final class LegacySlot extends Slot {
 
     @Override
     public net.minecraft.world.item.ItemStack remove(int amount) {
-        return ItemStack.mcc$toModern(legacy.decrStackSize(amount));
+        return ItemStack.mcc$toModern(legacy().decrStackSize(amount));
     }
 
     @Override
     public boolean mayPlace(net.minecraft.world.item.ItemStack stack) {
-        return legacy.isItemValid(ItemStack.mcc$wrap(stack));
+        return legacy().isItemValid(ItemStack.mcc$wrap(stack));
     }
 
     @Override
     public int getMaxStackSize() {
-        return legacy.getSlotStackLimit();
+        return legacy().getSlotStackLimit();
     }
 
     @Override
     public boolean mayPickup(Player player) {
-        return legacy.canTakeStack(player(player));
+        return legacy().canTakeStack(player(player));
     }
 
     @Override
     public void onTake(Player player, net.minecraft.world.item.ItemStack stack) {
-        legacy.onPickupFromSlot(player(player), ItemStack.mcc$wrap(stack));
+        legacy().onPickupFromSlot(player(player), ItemStack.mcc$wrap(stack));
     }
 
     @Override
     public void setChanged() {
-        legacy.onSlotChanged();
+        legacy().onSlotChanged();
     }
 
     @Override
     public boolean isActive() {
-        return legacy.canBeHovered();
+        return legacy().canBeHovered();
     }
 }

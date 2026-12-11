@@ -33,6 +33,8 @@ import org.kylepitcock.legacyconnector.v1_12_2.compat.srparasites.SrpStationary1
  */
 public class MobHost1122 extends PathfinderMob implements LivingHost1122, IEntityWithComplexSpawn, net.minecraft.world.entity.monster.RangedAttackMob,
         net.minecraft.world.entity.PlayerRideableJumping {
+    private static final java.util.Set<String> LOGGED_SPAWN_FAILURES = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     static final EntityDataAccessor<CompoundTag> DATA = SynchedEntityData.defineId(MobHost1122.class, EntityDataSerializers.COMPOUND_TAG);
 
     private Entity legacy;
@@ -841,6 +843,11 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, IEntit
             if (reason == net.minecraft.world.entity.MobSpawnType.CHUNK_GENERATION) return true;
             return l.getCanSpawnHere();
         } catch (RuntimeException | LinkageError e) {
+            // a throwing getCanSpawnHere refuses every spawn of the class; say so once instead of silently
+            if (LOGGED_SPAWN_FAILURES.add(l.getClass().getName())) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Spawns1122")
+                        .warn("Spawn rules of {} throw, so it never spawns naturally", l.getClass().getName(), e);
+            }
             return false;
         } finally {
             if (region) l.mcc$worldOverride = null;

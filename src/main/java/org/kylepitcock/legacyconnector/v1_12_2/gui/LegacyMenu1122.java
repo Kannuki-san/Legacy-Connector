@@ -36,7 +36,9 @@ public class LegacyMenu1122 extends AbstractContainerMenu {
         this.overridesSlotClick = overrides(legacy, "slotClick", int.class, int.class, ClickType.class, EntityPlayer.class);
         legacy.windowId = windowId;
         legacy.mcc$menu = this;
-        for (var slot : legacy.inventorySlots) addSlot(new LegacySlot1122(slot));
+        for (int i = 0; i < legacy.inventorySlots.size(); i++) {
+            addSlot(new LegacySlot1122(legacy, i, legacy.inventorySlots.get(i)));
+        }
     }
 
     /** True if a class below the shim overrides the named method. */

@@ -45,3 +45,32 @@ reproduction, before guessing. Test jar kept outside the repo (never commit test
 
 Gate equivalent and targeted tests run locally; neither fix has been run in a real client yet — the reporter's
 retest is the confirmation.
+
+## Update 2026-12-11 late: retest results, scroll, Erebus
+
+Kannuki's retest of the artifact with the shift/blur fixes: ShinColle ship settings blur FIXED, AccessChest+
+buttons revert on Shift release FIXED. Shift-click chest->player works from a placed chest; whether the
+remaining failure is the item-opened GUI is unconfirmed. New report: AccessChest contents do not scroll.
+
+Scroll cause: ContainerAbstractChest.refreshSlot() clears inventorySlots and re-adds fresh Slot objects
+pointing at shifted repository indices, but LegacySlot captured the Slot object at menu creation, so the
+modern menu kept displaying/clicking the stale slots. Fix: LegacySlot (1.7.10) and LegacySlot1122 resolve
+the container's current slot at their index on every access (captured slot only as out-of-range fallback);
+LegacyMenu/LegacyMenu1122 pass container+index. Regression test LegacySlotRefreshTest. Client retest pending.
+
+Erebus (1.12.2) very dark, no spawns except bosses; Kannuki: roof top is bright, mobs do not spawn on the
+bedrock roof, biome is not the issue. Fixes, all generic:
+- Dimensions1122 read hasSkyLight off a bare provider instance, but providers set it inside init(), so every
+  mod dimension registered as has_skylight=true. WorldProvider.mcc$probeInit runs init()+brightness table
+  without a world (failures caught, partial state counts); Dimensions1122 and RuntimeDimensions1122 probe
+  before reading. ambient_light now comes from the provider's lightBrightnessTable[0], with a 0.1 floor
+  (the nether's) for skylight-less dimensions whose provider leaves it at 0; the generic no-sky runtime
+  type also gets 0.1.
+- Spawn placement: ON_GROUND+heightmap put every legacy mob's spawn attempt on the bedrock roof.
+  Hosts1122.LEGACY_GROUND re-picks a random Y at/below the heightmap position and scans down to valid
+  ground, as 1.12.2's random-Y spawner effectively did. Applies to all 1.12.2 legacy mobs (cave spawning
+  in the overworld becomes possible, as in 1.12.2).
+- MobHost1122.checkSpawnRules logged nothing when getCanSpawnHere threw (permanent silent no-spawn);
+  now warns once per class.
+Client retest pending for all of the above; existing Erebus chunks keep their generated terrain, the
+dimension type change applies on next server start (datapack contribution regenerated each start).

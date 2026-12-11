@@ -39,7 +39,9 @@ public class LegacyMenu extends AbstractContainerMenu {
         this.preDragEra = isPreDragEraClass(legacy.getClass());
         legacy.windowId = windowId;
         legacy.mcc$menu = this;
-        for (Object o : legacy.inventorySlots) addSlot(new LegacySlot((legacyconnector.v1_7_10.net.minecraft.inventory.Slot) o));
+        for (int i = 0; i < legacy.inventorySlots.size(); i++) {
+            addSlot(new LegacySlot(legacy, i, (legacyconnector.v1_7_10.net.minecraft.inventory.Slot) legacy.inventorySlots.get(i)));
+        }
     }
 
     @Override

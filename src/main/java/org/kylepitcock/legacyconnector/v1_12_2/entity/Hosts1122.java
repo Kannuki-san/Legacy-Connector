@@ -399,6 +399,43 @@ public final class Hosts1122 {
      * Spawn rules of legacy mobs: on the ground, monsters in the dark, others on a solid block (1.7.10/1.12 mobs checked light and the
      * block below in getCanSpawnHere). Without a placement NeoForge lets them spawn anywhere, inside blocks and in the air.
      */
+    /**
+     * Ground placement the 1.12.2 way: the natural spawner picked a random Y in the chunk and let
+     * getCanSpawnHere judge the ground there, so mobs spawn under roofs and on cave floors. The modern
+     * ON_GROUND placement starts at the heightmap instead, which in a roofed dimension (the Erebus bedrock
+     * roof) is the roof itself: nothing ever spawns below it. This placement re-picks a random Y at or below
+     * the heightmap position and scans down to the first valid ground, as the legacy spawner effectively did.
+     */
+    static final net.minecraft.world.entity.SpawnPlacementType LEGACY_GROUND = new net.minecraft.world.entity.SpawnPlacementType() {
+        @Override
+        public boolean isSpawnPositionOk(net.minecraft.world.level.LevelReader level, net.minecraft.core.BlockPos pos,
+                net.minecraft.world.entity.EntityType<?> type) {
+            var below = pos.below();
+            return level.getBlockState(below).isValidSpawn(level, below, type)
+                    && level.getBlockState(pos).getFluidState().isEmpty();
+        }
+
+        @Override
+        public net.minecraft.core.BlockPos adjustSpawnPosition(net.minecraft.world.level.LevelReader level, net.minecraft.core.BlockPos pos) {
+            if (!(level instanceof net.minecraft.server.level.ServerLevel server)) return pos;
+            int top = pos.getY();
+            int bottom = server.getMinBuildHeight() + 1;
+            if (top <= bottom) return pos;
+            int y = bottom + server.random.nextInt(top - bottom + 1);
+            var cursor = new net.minecraft.core.BlockPos.MutableBlockPos(pos.getX(), y, pos.getZ());
+            for (int scanned = 0; scanned < 48 && cursor.getY() > bottom; scanned++) {
+                var below = cursor.below();
+                if (server.getBlockState(below).isFaceSturdy(server, below, net.minecraft.core.Direction.UP)
+                        && server.getBlockState(cursor).getCollisionShape(server, cursor).isEmpty()
+                        && server.getBlockState(cursor).getFluidState().isEmpty()) {
+                    return cursor.immutable();
+                }
+                cursor.move(net.minecraft.core.Direction.DOWN);
+            }
+            return pos;
+        }
+    };
+
     public static void onSpawnPlacements(net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent event) {
         for (EntityType<?> type : allTypes()) {
             Info i = BY_TYPE.get(type);
@@ -406,7 +443,7 @@ public final class Hosts1122 {
             boolean monster = i.kind() == Kind.MONSTER;
             @SuppressWarnings({"unchecked", "rawtypes"})
             EntityType<? extends net.minecraft.world.entity.Mob> mobType = (EntityType) type;
-            event.register(mobType, net.minecraft.world.entity.SpawnPlacementTypes.ON_GROUND, net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            event.register(mobType, LEGACY_GROUND, net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                     (t, level, reason, pos, random) -> monster
                             ? level.getDifficulty() != net.minecraft.world.Difficulty.PEACEFUL
                                     && net.minecraft.world.entity.monster.Monster.isDarkEnoughToSpawn(level, pos, random)

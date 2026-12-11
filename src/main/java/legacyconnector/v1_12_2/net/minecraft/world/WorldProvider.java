@@ -47,6 +47,20 @@ public abstract class WorldProvider {
         }
     }
 
+    /**
+     * Runs init() and the brightness table without a world, so dimension registration can read what the provider
+     * declares (hasSkyLight is set inside init() by the vanilla hell/end providers and mod providers alike;
+     * reading it off a bare instance always answered the field default true). init() may touch the world and
+     * fail part-way; callers catch and read whatever was set before the failure.
+     */
+    public final void mcc$probeInit() {
+        try {
+            init();
+        } finally {
+            generateLightBrightnessTable();
+        }
+    }
+
     protected void generateLightBrightnessTable() {
         for (int i = 0; i <= 15; i++) {
             float f1 = 1.0F - i / 15.0F;

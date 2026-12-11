@@ -93,7 +93,13 @@ public final class RuntimeDimensions1122 {
         try {
             var ctor = providerClass.getDeclaredConstructor();
             ctor.setAccessible(true);
-            sky = ((legacyconnector.v1_12_2.net.minecraft.world.WorldProvider) ctor.newInstance()).hasSkyLight();
+            var provider = (legacyconnector.v1_12_2.net.minecraft.world.WorldProvider) ctor.newInstance();
+            try {
+                provider.mcc$probeInit();
+            } catch (RuntimeException | LinkageError e) {
+                // init() touched the (absent) world; what it set before failing still counts
+            }
+            sky = provider.hasSkyLight();
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             // a provider that needs its world: an overworld-like sky
         }
